@@ -1,0 +1,5 @@
+[
+  { "name": "1-moon-garden.jpg", "query": "?shot=start&seed=19" },
+  { "name": "2-growing-quiet.jpg", "query": "?shot=play&seed=19" },
+  { "name": "3-one-breath.jpg", "query": "?shot=end&seed=19" }
+]
