@@ -1,17 +1,11 @@
-// Frozen, deterministic poses of the same garden. No audio or simulation loop is needed.
-import { DIM_PER_RING } from './config.js';
-
-export function stageShot(name, world) {
-  world.reset();
-  world.begin();
-  const s = world.state;
-  if (name === 'play') {
-    s.settled = [true, true, false]; s.angles = [0, 0, 0.35]; s.selected = 2;
-    s.elapsed = 42; s.dim = DIM_PER_RING * 2; s.glow = [0.28, 0.55, 0];
-    s.guiding = false; s.dwell = 0; s.velocity = 0;
-  } else if (name === 'end') {
-    s.settled = [true, true, true]; s.angles = [0, 0, 0]; s.glow = [0, 0, 0];
-    s.elapsed = 70; s.dim = 0.76; s.phase = 'breathing'; s.breath = 6;
-    s.guiding = false; s.dwell = 0; s.velocity = 0;
+export function stageShot(name,world){
+  world.phase='puzzle';world.selected=0;world.elapsed=0;world.dim=0;world.breath=0;
+  world.guiding=false;world.dragging=false;world.turn=0;world.dragDelta=0;
+  world.rings.forEach((ring,i)=>{ring.settled=false;ring.angle=[1.8,-1.25,2.65][i];ring.velocity=0;ring.dwell=0;ring.glow=0;});
+  if(name==='play'||name==='end'){
+    world.rings.forEach((ring,i)=>{if(i<2||name==='end'){ring.settled=true;ring.angle=0;ring.glow=0.38;}});
+    world.selected=2;world.rings[2].angle=name==='end'?0:0.35;world.elapsed=42;world.dim=name==='end'?0.78:0.53;
+    if(name==='end'){world.phase='breathing';world.breath=6.05;}
   }
+  return world;
 }

@@ -4,38 +4,21 @@
 [![rank](https://make.fun/badge/u-nimble-walrus-28-9890-lullock-the-bedtime-puzzle-3298bf95/Luecria/lullock-bedtime-puzzle/rank.svg)](https://make.fun/c/u-nimble-walrus-28-9890-lullock-the-bedtime-puzzle-3298bf95)
 [![reward](https://make.fun/badge/u-nimble-walrus-28-9890-lullock-the-bedtime-puzzle-3298bf95/Luecria/lullock-bedtime-puzzle/reward.svg)](https://make.fun/c/u-nimble-walrus-28-9890-lullock-the-bedtime-puzzle-3298bf95)
 
-A little less awake. Lullock is one slow rotating puzzle for the end of the day. In this original Moon Garden, three concentric rings carry leaves and small stems. Turn each stem toward the little moon above the flower, release it, and let it settle. The garden gradually dims and quiets, then offers two slow breaths. There is no score, no timer, no fail state, and no fast action.
+One slow rotating puzzle for the end of the day. Turn three leafy rings until their little stems point toward the moon, then release them. Each ring rests for a moment before settling. The garden gradually dims and quiets, ending with a breathing cue. There is no score, no timer and no fail state.
 
-A session opens in a readable indigo night. As each ring settles, it locks with a soft glow and the scene grows dimmer. Once all three rest, a circle grows for a four-second inhale and shrinks for a six-second exhale. After two breaths it leaves “rest now — good night.” You can also choose **Rest now** at any point and go straight to breathing.
+A session goes from a bright night garden → rings settling → a dimmer, quieter garden → two slow breaths → rest. The breaths take four seconds in and six seconds out. You can choose **Rest now** at any point and go directly to the breathing cue. At the end, close the garden or begin again.
 
-- **Mouse:** click a ring to select it; drag around the centre to turn it. Release near the moon and let it rest.
-- **Arrows:** left/right turn slowly; up/down choose an unsettled ring.
-- **H:** gently guide the selected ring into place, also available as **Help this ring settle**.
-- **Enter / Space:** begin quietly.
-- **M:** mute. Sound starts off; only the **Sound off** button enables it.
-- **R:** begin the session again.
-- **Less motion:** hold the breathing circle still and keep the words as the cue. The system reduced-motion preference is respected.
+- Mouse: click a ring to select it, then drag around the centre to turn it. Release near the moon and let it settle.
+- Left / Right: turn the selected ring gently. Up / Down: choose another unsettled ring.
+- H or **Help this ring settle**: slowly guide the selected stem toward the moon.
+- Enter / Space or **Begin quietly**: begin.
+- M or the sound button: toggle sound. Sound starts off and requires explicit activation.
+- R: restart. **Less motion** holds the background motes still; the garden also respects your system's reduced motion preference.
 
-Three petal rings, soft settle chimes, gradual dimming, a low synthesized hum, and a faint breathing tone make up the whole experience. The sound fades with the light. All art is drawn in canvas code and all sound is synthesized locally with WebAudio. There are no libraries, network assets, or external fonts. The session pauses when the tab is hidden. Only a private count of completed sessions is stored locally, when storage is available; it is never displayed as a score.
+The three concentric rings, petal leaves, moon, stars and garden contours are drawn in canvas code. A quiet WebAudio sine hum fades with the gradual dimming; each settled ring has a gentle synthesized chime. After the third ring settles, a soft circle grows and shrinks for two breaths, then offers a good night. A guarded local storage value records sessions completed privately and is never displayed as a score. The game pauses when its tab is hidden.
 
-Run any static server. With Node 22.18 or later:
+Run with any static server, without installation or a build step. With Node 22 supporting native TypeScript stripping, run `node serve.ts`, then open http://localhost:8080. Alternatively, run `python3 -m http.server` in the repository root and open http://localhost:8000/game/index.html. The game uses no network assets or libraries.
 
-```sh
-node serve.ts
-```
+For deterministic scenes, use `?shot=start&seed=19`, `?shot=play&seed=19` or `?shot=end&seed=19`. These scenes stay still and silent. `shots.json` names the three capture views. To build the competition dossier, run `MAKEFUN_OUTPUT_DIR=/tmp/lullock-out node main.ts`.
 
-Open http://localhost:8080 in desktop Chrome. Alternatively, run `python3 -m http.server` in the repository root and open http://localhost:8000/game/index.html. No installation or build is needed.
-
-`?seed=19` fixes the star arrangement. The three queries in `shots.json` stage the opening puzzle, the dimmer garden with two rings settled, and the closing breathing cue. Staged scenes are silent and frozen; `window.__shotReady` marks their second completed paint.
-
-To assemble the competition output with the canonical vendored dossier builder:
-
-```sh
-MAKEFUN_OUTPUT_DIR=/tmp/lullock-out node main.ts
-```
-
-The program copies `game/` and `screenshots/`, enforces the kit's dossier caps, and reports actionable packaging refusals.
-
-Made by Luecria. Licensed under the MIT license; see LICENSE. Copyright (c) 2026 Luecria.
-
-Referral: https://make.fun/r/t2m0zqpw
+Made for [make.fun](https://make.fun/r/t2m0zqpw). Original game concept, artwork and synthesized sounds, written for this entry. Released under the MIT license; see LICENSE.

@@ -1,157 +1,109 @@
-// All garden artwork is drawn here with canvas paths, without downloaded assets.
-import { VIEW, RINGS, PALETTE as P, TAU } from './config.js';
-import { createRandom } from './random.js';
+import { CONFIG as C } from './config.js';
 import { breathingCue } from './world.js';
-
-export function createRenderer(canvas, seed = 19) {
-  const c = canvas.getContext('2d');
-  const random = createRandom(seed);
-  const stars = Array.from({ length: 76 }, () => ({
-    x: random() * VIEW.width, y: random() * 640,
-    size: 0.4 + random() * 1.1, alpha: 0.12 + random() * 0.28
-  }));
-  let scale = 1, ox = 0, oy = 0, lastState;
-  function text(value, x, y, size = 15, color = P.muted, serif = false, align = 'left') {
-    c.font = `${size}px ${serif ? 'Georgia, serif' : 'system-ui, sans-serif'}`;
-    c.fillStyle = color; c.textAlign = align; c.fillText(value, x, y);
+const P=C.palette;
+function text(ctx,value,x,y,size,color=P.ink,font='Georgia',align='left'){
+  ctx.fillStyle=color;ctx.font=`${size}px ${font}`;ctx.textAlign=align;ctx.fillText(value,x,y);
+}
+function line(ctx,x1,y1,x2,y2,color,width=1){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
+function circle(ctx,x,y,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();}
+function halo(ctx,x,y,r,color){const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'transparent');circle(ctx,x,y,r,g);}
+function leaf(ctx,x,y,angle,length,width,color){
+  ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(0,0);ctx.bezierCurveTo(width,-length*0.35,width*0.8,-length*0.85,0,-length);ctx.bezierCurveTo(-width*0.8,-length*0.85,-width,-length*0.35,0,0);ctx.fill();
+  line(ctx,0,-2,0,-length*0.83,'#e8e4c72b',0.7);ctx.restore();
+}
+function drawRing(ctx,ring,index,world){
+  const selected=index===world.selected&&world.phase==='puzzle';
+  const radius=ring.radius;
+  ctx.save();ctx.translate(C.cx,C.cy);
+  if(selected){ctx.strokeStyle='#d8d5b526';ctx.lineWidth=24;ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.stroke();}
+  ctx.strokeStyle=ring.settled?'#d4c89790':'#9aaca355';ctx.lineWidth=1.3;
+  ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.stroke();
+  ctx.strokeStyle='#c8c5a412';ctx.beginPath();ctx.arc(0,0,radius+6,0,Math.PI*2);ctx.stroke();
+  ctx.rotate(ring.angle);
+  const count=[12,18,24][index];
+  for(let i=0;i<count;i++){
+    const angle=i/count*Math.PI*2;
+    const x=Math.sin(angle)*radius,y=-Math.cos(angle)*radius;
+    const color=ring.settled?(i%3?'#b5c3a5':'#d5c59a'):(i%3?'#819e91':'#b9b191');
+    leaf(ctx,x,y,angle+0.5,22+index*4,6+index*1.5,color);
+    leaf(ctx,x,y,angle-0.65,15+index*3,4+index,color+'b0');
+    circle(ctx,x,y,1.8,'#d9c694');
   }
-  function line(x, y, xx, yy, color, width = 1) {
-    c.beginPath(); c.moveTo(x, y); c.lineTo(xx, yy);
-    c.strokeStyle = color; c.lineWidth = width; c.stroke();
+  // A small gold stem at the top of every ring is the alignment marker.
+  line(ctx,0,-radius+10,0,-radius-28,P.moon,2);
+  leaf(ctx,0,-radius-9,0.65,17,5,P.moon);
+  circle(ctx,0,-radius-29,3,P.moon);
+  if(ring.settled){
+    halo(ctx,0,-radius-24,32+ring.glow*20,'#ead79e40');
+    ctx.strokeStyle=`rgba(235,218,167,${0.1+ring.glow*0.3})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.stroke();
   }
-  function circle(x, y, r, color, fill = false, width = 1) {
-    c.beginPath(); c.arc(x, y, r, 0, TAU); c.lineWidth = width;
-    if (fill) { c.fillStyle = color; c.fill(); }
-    else { c.strokeStyle = color; c.stroke(); }
+  if(selected&&ring.dwell>0){ctx.strokeStyle='#f0dfb6';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,radius,-Math.PI/2,-Math.PI/2+Math.PI*2*ring.dwell/C.dwell);ctx.stroke();}
+  ctx.restore();
+}
+export function render(ctx,world){
+  ctx.clearRect(0,0,C.width,C.height);
+  const bg=ctx.createLinearGradient(0,0,1280,800);bg.addColorStop(0,'#19233d');bg.addColorStop(0.6,P.sky);bg.addColorStop(1,'#0a1727');ctx.fillStyle=bg;ctx.fillRect(0,0,1280,800);
+  halo(ctx,790,330,520,'#6f878521');halo(ctx,120,720,450,'#40645a16');
+  world.stars.forEach(star=>circle(ctx,star.x,star.y,star.r,`rgba(222,224,211,${star.a})`));
+  // Fine horizon contours suggest a quiet garden without introducing a scene change.
+  for(let i=0;i<4;i++){
+    ctx.beginPath();ctx.moveTo(0,620+i*32);ctx.bezierCurveTo(220,550+i*36,360,750+i*18,670,694+i*27);ctx.bezierCurveTo(950,640+i*23,1090,710+i*16,1280,620+i*35);ctx.strokeStyle='#819e9110';ctx.lineWidth=1;ctx.stroke();
   }
-  function sky() {
-    const gradient = c.createLinearGradient(0, 0, 0, VIEW.height);
-    gradient.addColorStop(0, P.skyTop); gradient.addColorStop(0.65, P.skyMiddle); gradient.addColorStop(1, P.skyBottom);
-    c.fillStyle = gradient; c.fillRect(0, 0, VIEW.width, VIEW.height);
-    for (const star of stars) {
-      c.globalAlpha = star.alpha; circle(star.x, star.y, star.size, P.stars, true);
+  world.motes.forEach((m,i)=>{const drift=world.lessMotion?0:Math.sin(world.elapsed*0.045+m.phase)*6;halo(ctx,m.x,m.y+drift,5,i%2?'#bcb77e12':'#8cba9b14');circle(ctx,m.x,m.y+drift,1,i%2?'#c8bd794d':'#9ebd9955');});
+  const breathing=world.phase==='breathing'||world.phase==='rest';
+  halo(ctx,C.cx,106,82,'#f5dfaf1c');circle(ctx,C.cx,106,17,P.moon);circle(ctx,C.cx+8,100,15,'#283346');
+  line(ctx,C.cx,143,C.cx,155,'#d9c99c80');circle(ctx,C.cx,161,2,'#ded0a8');
+  if(!breathing){
+    ctx.setLineDash([2,9]);line(ctx,C.cx,177,C.cx,316,'#e6d7aa20');ctx.setLineDash([]);
+    world.rings.slice().reverse().forEach((ring,i)=>drawRing(ctx,ring,2-i,world));
+    halo(ctx,C.cx,C.cy,70,'#ccdcba14');
+    // The central seed is a little sleeping bud.
+    leaf(ctx,C.cx,C.cy+13,-0.36,33,12,'#bac2a1');leaf(ctx,C.cx+2,C.cy+13,0.42,30,10,'#d0c4a0');
+    circle(ctx,C.cx,C.cy+20,2,'#b8c2a1');
+  }else{
+    const cue=breathingCue(world),rest=world.phase==='rest';
+    const radius=rest?62:58+cue.amount*38;
+    halo(ctx,C.cx,C.cy,radius*2,'#d9d1b91e');
+    ctx.strokeStyle='#dcd2ad';ctx.lineWidth=1;ctx.beginPath();ctx.arc(C.cx,C.cy,radius,0,Math.PI*2);ctx.stroke();
+    ctx.strokeStyle='#cbcbae35';ctx.beginPath();ctx.arc(C.cx,C.cy,radius+10,0,Math.PI*2);ctx.stroke();
+    circle(ctx,C.cx,C.cy,3,'#ded6b3');
+  }
+  // Only the scene darkens; the reading layer below retains a soft, legible contrast.
+  ctx.fillStyle=`rgba(2,5,13,${world.dim})`;ctx.fillRect(0,0,1280,800);
+  text(ctx,'L U L L O C K',83,88,17,'#dfd7bf','system-ui');
+  text(ctx,'T H E  M O O N  G A R D E N',83,117,10,'#9faeaf','system-ui');
+  line(ctx,84,149,128,149,'#8b9c995c');
+  const settled=world.rings.filter(r=>r.settled).length;
+  if(!breathing){
+    text(ctx,settled?'A little quieter.':'Turn gently.',83,272,44);
+    text(ctx,settled?'A little closer.':'Find stillness.',83,326,44);
+    text(ctx,'One small garden for the end of the day.',85,376,16,'#aeb8bd');
+    text(ctx,'Turn each stem toward the moon.',85,407,16,'#aeb8bd');
+    text(ctx,'Let go. Give it a moment to settle.',85,436,16,'#aeb8bd');
+    const names=['Inner garden','Middle garden','Outer garden'];
+    world.rings.forEach((ring,i)=>{
+      const y=512+i*32;circle(ctx,91,y-4,ring.settled?3.5:2.5,ring.settled?'#cbc59e':i===world.selected?'#b8c7b9':'#566876');
+      text(ctx,names[i],108,y,13,ring.settled?'#c7cbb8':'#9eafb1','system-ui');
+      const statusX=108+ctx.measureText(names[i]).width;
+      if(ring.settled)text(ctx,' — settled',statusX,y,13,'#9ba68f','system-ui');
+      else if(i===world.selected)text(ctx,world.guiding?' — gently turning':' — yours to turn',statusX,y,13,'#849995','system-ui');
+    });
+    text(ctx,world.phase==='welcome'?'A quiet place to begin.':`${names[world.selected]} · ${world.guiding?'following the moon':world.rings[world.selected].dwell>0?'finding stillness':'turn, then release'}`,C.cx,686,15,'#c3ccbf','Georgia','center');
+    text(ctx,'DRAG TO TURN  ·  ← → NUDGE  ·  ↑ ↓ CHOOSE  ·  H GENTLE HELP',C.cx,710,10,'#97aaa9','system-ui','center');
+  }else{
+    text(ctx,'Let the night',83,272,44);text(ctx,'hold it.',83,326,44);
+    text(ctx,'You have done enough for today.',85,381,16,'#aeb8bd');
+    text(ctx,'There is nowhere else to get to.',85,410,16,'#aeb8bd');
+    if(world.phase==='rest'){
+      text(ctx,'rest now — good night',C.cx,575,27,'#ddd8c4','Georgia','center');
+      text(ctx,'Nothing more to do. You can close this little garden.',C.cx,619,15,'#a9b4b4','Georgia','center');
+      text(ctx,'begin again · R',C.cx,686,13,'#a9b4b4','system-ui','center');
+    }else{
+      const cue=breathingCue(world);ctx.globalAlpha=0.45+cue.opacity*0.55;text(ctx,cue.text.toLowerCase(),C.cx,575,30,'#e0d9c2','Georgia','center');ctx.globalAlpha=1;
+      text(ctx,'Let your breath find its own pace.',C.cx,619,15,'#a9b4b4','Georgia','center');
+      text(ctx,'nothing to turn · nothing to finish',C.cx,686,13,'#a9b4b4','Georgia','center');
     }
-    c.globalAlpha = 1;
-    for (let layer = 0; layer < 3; layer++) {
-      c.beginPath(); c.moveTo(0, 680 + layer * 35);
-      for (let x = 0; x <= 1300; x += 20) {
-        c.lineTo(x, 654 + layer * 34 + Math.sin(x * 0.004 + layer * 2) * 26 + Math.cos(x * 0.01 + layer) * 9);
-      }
-      c.lineTo(1280, 800); c.lineTo(0, 800); c.closePath(); c.fillStyle = P.hills[layer]; c.fill();
-    }
-    c.globalAlpha = 0.25;
-    for (let i = 0; i < 21; i++) {
-      const x = 45 + i * 61, y = 762 + i % 3 * 14;
-      c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x - 5, y - 32, x + 3, y - 65);
-      c.strokeStyle = P.rings[1]; c.lineWidth = 1; c.stroke();
-      c.beginPath(); c.ellipse(x - 7, y - 35, 4, 13, -0.7, 0, TAU); c.stroke();
-    }
-    c.globalAlpha = 1;
+    text(ctx,'R BEGIN AGAIN  ·  M SOUND',C.cx,710,10,'#97aaa9','system-ui','center');
   }
-  function moonGarden(s) {
-    c.save(); c.translate(VIEW.cx, VIEW.cy);
-    const halo = c.createRadialGradient(0, 0, 20, 0, 0, 295);
-    halo.addColorStop(0, '#9eb69b25'); halo.addColorStop(1, '#9eb69b00');
-    c.fillStyle = halo; c.fillRect(-300, -300, 600, 600);
-    circle(0, 0, 263, '#82998c66'); circle(0, 0, 255, '#82998c33');
-    for (let tick = 0; tick < 72; tick++) {
-      const a = tick * TAU / 72, r = tick % 6 ? 260 : 265;
-      line(Math.cos(a) * 257, Math.sin(a) * 257, Math.cos(a) * r, Math.sin(a) * r, '#a4b69866');
-    }
-    line(0, -235, 0, -278, '#c3c9a777');
-    c.shadowColor = P.moon; c.shadowBlur = 15;
-    circle(0, -290, 11, P.moon, true); c.shadowBlur = 0;
-    circle(4, -294, 9, P.skyTop, true);
-    for (let i = 2; i >= 0; i--) {
-      const r = RINGS[i], ink = P.rings[i];
-      const active = i === s.selected && s.phase === 'puzzle';
-      circle(0, 0, r + 24, active ? '#cfdbb66b' : '#95b19c2b');
-      circle(0, 0, r - 25, '#95b19c33');
-      c.save(); c.rotate(s.angles[i]);
-      if (s.settled[i]) {
-        const pulse = s.reduced ? 0 : Math.sin(Math.PI * s.glow[i]);
-        c.shadowColor = ink; c.shadowBlur = 5 + pulse * 13;
-      }
-      for (let petal = 0; petal < 8; petal++) {
-        c.save(); c.rotate(petal * TAU / 8 - Math.PI / 2);
-        c.beginPath(); c.moveTo(r - 23, 0);
-        c.bezierCurveTo(r - 10, -17, r + 10, -18, r + 23, 0);
-        c.bezierCurveTo(r + 10, 18, r - 10, 17, r - 23, 0);
-        c.fillStyle = ink + (s.settled[i] ? '33' : '16'); c.fill();
-        c.strokeStyle = ink + (active || s.settled[i] ? 'dd' : '88'); c.lineWidth = 1.25; c.stroke();
-        line(r - 13, 0, r + 13, 0, ink + '66'); c.restore();
-      }
-      line(0, -r + 21, 0, -r - 21, ink, 2);
-      circle(0, -r, 4, ink, true);
-      c.shadowBlur = 0;
-      if (active) {
-        c.beginPath(); c.arc(0, 0, r + 29, -0.55, 0.55);
-        c.strokeStyle = '#d2dbbd99'; c.lineWidth = 2; c.stroke();
-      }
-      c.restore();
-    }
-    circle(0, 0, 42, '#c1cba16b'); circle(0, 0, 35, '#b4c1a133');
-    c.beginPath(); c.ellipse(0, -2, 13, 22, 0, 0, TAU); c.strokeStyle = P.accent; c.stroke();
-    line(0, -19, 0, 20, '#b4c1a199'); c.restore();
-  }
-  function breathCircle(s) {
-    const cue = breathingCue(s), ended = s.phase === 'rest';
-    const amount = s.reduced || ended ? 0.45 : (1 - Math.cos(cue.amount * Math.PI)) / 2;
-    const radius = 88 + 32 * amount, x = VIEW.cx, y = VIEW.cy - 16;
-    const glow = c.createRadialGradient(x, y, 0, x, y, 200);
-    glow.addColorStop(0, '#acc4a627'); glow.addColorStop(1, '#acc4a600');
-    c.fillStyle = glow; c.fillRect(x - 210, y - 210, 420, 420);
-    circle(x, y, radius, '#d0d8ba', false, 1.4);
-  }
-  function draw(s) {
-    lastState = s;
-    c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = P.backdrop;
-    c.fillRect(0, 0, canvas.width, canvas.height);
-    c.setTransform(scale, 0, 0, scale, ox, oy);
-    sky();
-    const breathing = s.phase === 'breathing' || s.phase === 'rest';
-    if (breathing) breathCircle(s); else moonGarden(s);
-    // Dim the entire painted garden smoothly, then paint readable language over it.
-    c.fillStyle = P.dark; c.globalAlpha = s.dim; c.fillRect(0, 0, VIEW.width, VIEW.height); c.globalAlpha = 1;
-    text('L U L L O C K', 65, 61, 17, P.text);
-    text('a little less awake', 1215, 61, 13, P.faint, true, 'right');
-    line(65, 87, 1215, 87, P.line);
-    const title = s.phase === 'welcome' ? ['A place to', 'put the day down.']
-      : breathing ? ['Let the', 'night hold it.']
-      : s.settled.some(Boolean) ? ['A little quieter.', 'A little closer.'] : ['Turn gently.', 'Find stillness.'];
-    text(breathing ? 'THE GARDEN IS AT REST' : 'THE MOON GARDEN', 74, 234, 11, P.accent);
-    title.forEach((part, i) => text(part, 71, 292 + i * 55, 43, P.text, true));
-    const lines = s.phase === 'welcome'
-      ? ['One flower, three unhurried rings.', 'Let each small stem find the moon.', 'Nothing to win. Nowhere to hurry.']
-      : breathing ? [s.settled.every(Boolean) ? 'The flower has found its shape.' : 'The garden can wait until tomorrow.', 'Let your shoulders soften.', 'One slow breath, then another.']
-      : ['Turn a small stem toward the moon.', 'Release the ring. Let it settle there.', 'The garden grows quieter with you.'];
-    lines.forEach((part, i) => text(part, 74, 407 + i * 27, 15, P.muted, true));
-    line(75, 526, 116, 526, '#b4c59e66');
-    text(breathing ? 'No need to stay awake for this.' : 'Take all the time you need.', 74, 558, 16, P.accent, true);
-    if (breathing) {
-      const ended = s.phase === 'rest', cue = breathingCue(s);
-      c.globalAlpha = ended || s.reduced ? 1 : cue.opacity;
-      text(ended ? 'rest now — good night' : cue.text, VIEW.cx, 566, 30, P.text, true, 'center');
-      c.globalAlpha = 1;
-      if (ended) {
-        text('Nothing more to do.', VIEW.cx, 604, 14, P.muted, true, 'center');
-        text('You can close this little garden.', VIEW.cx, 630, 14, P.muted, true, 'center');
-      } else text('Let the circle carry your breath.', VIEW.cx, 604, 13, P.muted, true, 'center');
-      if (ended) text('begin again · R', VIEW.cx, 686, 12, P.faint, false, 'center');
-    } else {
-      const label = s.phase === 'welcome' ? 'A SINGLE QUIET PUZZLE'
-        : `${['INNER','MIDDLE','OUTER'][s.selected]} RING · ${s.guiding ? 'SETTLING WITH YOU' : 'TURN & RELEASE'}`;
-      text(label, VIEW.cx, 686, 11, P.muted, false, 'center');
-      text('drag a ring · ← → turn · ↑ ↓ choose · H gentle help', VIEW.cx, 710, 12, P.faint, false, 'center');
-    }
-  }
-  function resize() {
-    const ratio = Math.min(2, window.devicePixelRatio || 1);
-    canvas.width = Math.round(window.innerWidth * ratio); canvas.height = Math.round(window.innerHeight * ratio);
-    scale = Math.min(canvas.width / VIEW.width, canvas.height / VIEW.height);
-    ox = (canvas.width - VIEW.width * scale) / 2; oy = (canvas.height - VIEW.height * scale) / 2;
-    if (lastState) draw(lastState);
-  }
-  resize(); window.addEventListener('resize', resize);
-  return { draw };
+  text(ctx,'a little less awake',1194,88,13,'#9eacb1','Georgia','right');
 }

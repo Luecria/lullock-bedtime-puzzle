@@ -1,83 +1,51 @@
-// The browser owns input, audio and storage; the garden advances only in fixed steps.
-import { STEP, SESSION_KEY } from './config.js';
-import { createWorld, breathingCue } from './world.js';
-import { createInput } from './input.js';
-import { createRenderer } from './render.js';
-import { createQuietAudio } from './audio.js';
+import { createWorld,update,begin,startBreathing } from './world.js';
+import { render } from './render.js';
+import { attachInput } from './input.js';
+import { createAudio } from './audio.js';
 import { stageShot } from './shots.js';
-
-const params = new URLSearchParams(window.location.search);
-const shot = params.get('shot');
-const parsedSeed = Number.parseInt(params.get('seed') ?? '19', 10);
-const seed = Number.isFinite(parsedSeed) ? parsedSeed : 19;
-const canvas = document.getElementById('game');
-const status = document.getElementById('status');
-const buttons = Object.fromEntries(['begin', 'settle', 'sound', 'motion', 'rest'].map(id => [id, document.getElementById(id)]));
-const world = createWorld();
-const renderer = createRenderer(canvas, seed);
-const audio = createQuietAudio(Boolean(shot));
-world.state.reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-let announced = '', recorded = false;
-
-function soundLabel(enabled) {
-  buttons.sound.textContent = enabled ? 'Sound on' : 'Sound off';
-  buttons.sound.setAttribute('aria-pressed', String(enabled));
+const canvas=document.querySelector('#garden'),ctx=canvas.getContext('2d');
+const params=new URLSearchParams(location.search);
+const seed=Number(params.get('seed')??19),shot=params.get('shot');
+const staged=['start','play','end'].includes(shot);
+let world=createWorld(Number.isFinite(seed)?seed:19);
+world.lessMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const audio=createAudio(staged);
+const button=id=>document.getElementById(id);
+const actions={
+  help(){begin(world);if(world.phase==='puzzle'){world.guiding=true;world.dragging=false;}},
+  sound(){const enabled=audio.toggle();button('sound').textContent=enabled?'Sound on':'Sound off';button('sound').setAttribute('aria-pressed',String(enabled));},
+  restart(){const lessMotion=world.lessMotion;world=createWorld(world.seed);world.lessMotion=lessMotion;syncUI();}
+};
+button('begin').onclick=()=>{if(world.phase==='rest')actions.restart();begin(world);canvas.focus();syncUI();};
+button('help').onclick=actions.help;button('sound').onclick=actions.sound;
+button('rest').onclick=()=>{if(world.phase==='welcome'||world.phase==='puzzle')startBreathing(world);};
+button('motion').onclick=()=>{world.lessMotion=!world.lessMotion;button('motion').setAttribute('aria-pressed',String(world.lessMotion));};
+button('motion').setAttribute('aria-pressed',String(world.lessMotion));
+const pollInput=attachInput(canvas,()=>world,actions);
+let previousStatus='';
+function syncUI(){
+  const settled=world.rings.filter(r=>r.settled).length;
+  const status=world.phase==='welcome'?'Begin quietly when you are ready.':world.phase==='puzzle'?`${['Inner','Middle','Outer'][world.selected]} ring selected. ${settled} rings settled. Turn its stem toward the moon, then release.`:world.phase==='breathing'?'Let the night hold it. Two slow breaths.':'Rest now — good night. Press R to begin again.';
+  if(status!==previousStatus){button('status').textContent=status;previousStatus=status;}
+  button('begin').hidden=world.phase!=='welcome'&&world.phase!=='rest';
+  button('begin').textContent=world.phase==='rest'?'Begin again':'Begin quietly';
+  button('help').hidden=world.phase==='breathing'||world.phase==='rest';
+  button('rest').hidden=world.phase==='breathing'||world.phase==='rest';
 }
-function restart() {
-  world.reset(); world.begin(); recorded = false; canvas.focus();
-}
-function interfaceState() {
-  const s = world.state;
-  buttons.begin.hidden = s.phase !== 'welcome' && s.phase !== 'rest';
-  buttons.begin.textContent = s.phase === 'rest' ? 'Begin again' : 'Begin quietly';
-  buttons.settle.hidden = s.phase !== 'puzzle';
-  buttons.rest.hidden = s.phase === 'breathing' || s.phase === 'rest';
-  buttons.motion.setAttribute('aria-pressed', String(s.reduced));
-  const message = s.phase === 'welcome' ? 'Lullock. A small moon garden. Begin whenever you wish.'
-    : s.phase === 'breathing' ? breathingCue(s).text
-    : s.phase === 'rest' ? 'Rest now — good night. Nothing more to do. Press R to begin again.'
-    : `${['Inner','Middle','Outer'][s.selected]} ring. Turn its stem toward the moon, then release. H offers gentle help.`;
-  if (announced !== message) { status.textContent = message; announced = message; }
-}
-function recordSession() {
-  if (recorded || world.state.phase !== 'rest') return;
-  recorded = true;
-  try {
-    const previous = Number.parseInt(window.localStorage.getItem(SESSION_KEY) ?? '0', 10);
-    window.localStorage.setItem(SESSION_KEY, String((Number.isSafeInteger(previous) && previous >= 0 ? previous : 0) + 1));
-  } catch { /* A private garden works when local storage is unavailable, too. */ }
-}
-if (shot) {
-  stageShot(shot, world); interfaceState();
-  requestAnimationFrame(() => {
-    renderer.draw(world.state);
-    requestAnimationFrame(() => { renderer.draw(world.state); window.__shotReady = true; });
-  });
-} else {
-  const input = createInput(canvas, world, { mute: () => soundLabel(audio.mute()), restart });
-  buttons.begin.addEventListener('click', () => {
-    if (world.state.phase === 'rest') restart(); else world.begin();
-    canvas.focus();
-  });
-  buttons.settle.addEventListener('click', () => { world.help(); canvas.focus(); });
-  buttons.rest.addEventListener('click', () => { input.clear(); world.rest(); canvas.focus(); });
-  buttons.sound.addEventListener('click', () => soundLabel(audio.toggle()));
-  buttons.motion.addEventListener('click', () => { world.state.reduced = !world.state.reduced; });
-  let last = performance.now(), accumulator = 0;
-  document.addEventListener('visibilitychange', () => {
-    world.state.paused = document.hidden; input.clear(); accumulator = 0; last = performance.now(); audio.update(world.state);
-  });
-  function frame(now) {
-    const elapsed = Math.min(0.25, Math.max(0, (now - last) / 1000)); last = now;
-    if (!world.state.paused) {
-      accumulator += elapsed;
-      while (accumulator >= STEP) {
-        world.update(STEP, input.direction(STEP), input.held()); accumulator -= STEP;
-      }
-      recordSession();
-    } else accumulator = 0;
-    audio.update(world.state); interfaceState(); renderer.draw(world.state);
-    requestAnimationFrame(frame);
+function completed(){try{const count=Math.max(0,Number(localStorage.getItem('lullock.sessionsCompleted'))||0);localStorage.setItem('lullock.sessionsCompleted',String(count+1));}catch{/* A private garden works without storage. */}}
+if(staged){
+  stageShot(shot,world);syncUI();render(ctx,world);
+  requestAnimationFrame(()=>{render(ctx,world);window.__shotReady=true;});
+}else{
+  let last=performance.now(),accumulator=0;
+  document.addEventListener('visibilitychange',()=>{last=performance.now();accumulator=0;world.dragging=false;world.dragDelta=0;world.turn=0;audio.update(world.dim,document.hidden);});
+  function frame(now){
+    if(!document.hidden){
+      accumulator+=Math.min(0.1,(now-last)/1000);
+      while(accumulator>=1/60){pollInput();update(world,1/60);if(world.events.includes('settle'))audio.chime();if(world.events.includes('complete'))completed();accumulator-=1/60;}
+      audio.update(world.dim);syncUI();render(ctx,world);
+    }
+    last=now;requestAnimationFrame(frame);
   }
-  interfaceState(); requestAnimationFrame(frame);
+  syncUI();render(ctx,world);requestAnimationFrame(frame);
 }

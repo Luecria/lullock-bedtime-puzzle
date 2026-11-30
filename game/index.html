@@ -1,25 +1,18 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#151a30">
-<link rel="icon" href="data:,">
-<title>Lullock · a little less awake</title>
-<style>
-*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#090e1c;color:#c5ccbc;font-family:Georgia,serif}canvas{display:block;width:100%;height:100%;touch-action:none}nav{position:fixed;bottom:23px;left:0;right:0;display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding:0 12px}button{font:12px system-ui,sans-serif;letter-spacing:.055em;color:#c0c8bb;background:#16232c;border:1px solid #41514e;border-radius:28px;padding:12px 18px;cursor:pointer;transition:background 1s}button:hover,button:focus-visible{background:#293b3e;outline:1px solid #aebaa6;outline-offset:4px}button[hidden]{display:none}#status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}@media(max-height:550px){nav{bottom:8px;gap:6px}button{padding:7px 10px}}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Lullock · a little less awake</title>
+  <style>
+    *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#090e20;color:#dcdacb;font-family:Georgia,serif}body{display:grid;place-items:center;min-height:100vh}main{width:min(100%,1280px)}canvas{width:100%;height:auto;display:block;touch-action:none;outline:none}nav{position:fixed;bottom:20px;left:0;right:0;display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding:0 12px}button{border:1px solid #686b6e;background:#121b2aeb;color:#e3dfcc;border-radius:30px;padding:12px 19px;font:13px system-ui;cursor:pointer;letter-spacing:.03em}button:hover,button:focus-visible{background:#283444;border-color:#d5c99f;outline:2px solid #b9b998;outline-offset:3px}button[aria-pressed=true]{border-color:#c6c497}#begin{background:#d3c7a5;color:#172236;border-color:#d3c7a5}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}@media(max-width:650px){nav{bottom:10px;gap:6px}button{padding:9px 11px;font-size:11px}}
+  </style>
 </head>
-<body>
-<canvas id="game" width="1280" height="800" tabindex="0" aria-label="The Moon Garden. Choose a ring with up or down. Turn with left or right, then release its stem toward the moon."></canvas>
-<p id="status" role="status" aria-live="polite" aria-atomic="true"></p>
-<nav aria-label="Quiet session controls">
-<button id="begin">Begin quietly</button>
-<button id="settle" hidden>Help this ring settle</button>
-<button id="sound" aria-pressed="false">Sound off</button>
-<button id="motion" aria-pressed="false">Less motion</button>
-<button id="rest">Rest now</button>
-</nav>
-<script type="module" src="./src/main.js"></script>
-</body>
+<body><main aria-label="Lullock, the moon garden">
+  <canvas id="garden" width="1280" height="800" tabindex="0" aria-label="Three garden rings. Drag a ring toward the moon, then let go. Arrow keys turn and select rings."></canvas>
+  <p id="status" class="sr-only" role="status" aria-live="polite">Begin quietly when you are ready.</p>
+  <nav aria-label="Garden controls">
+    <button id="begin">Begin quietly</button><button id="help">Help this ring settle</button><button id="sound" aria-pressed="false">Sound off</button><button id="motion" aria-pressed="false">Less motion</button><button id="rest">Rest now</button>
+  </nav>
+</main><script type="module" src="./src/main.js"></script></body>
 </html>

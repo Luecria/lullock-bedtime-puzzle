@@ -1,74 +1,34 @@
-import { VIEW, RINGS, TURN_SPEED } from './config.js';
-
-// Pointer travel becomes a bounded angular request; the world eases all actual movement.
-export function createInput(canvas, world, actions) {
-  const keys = new Set();
-  const gameKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyH', 'KeyM', 'KeyR', 'Enter', 'Space']);
-  let dragging = false, previous = 0, pending = 0;
-  function clear() { keys.clear(); dragging = false; pending = 0; }
-  function point(event) {
-    const rect = canvas.getBoundingClientRect();
-    const scale = Math.min(rect.width / VIEW.width, rect.height / VIEW.height);
-    return {
-      x: (event.clientX - rect.left - (rect.width - VIEW.width * scale) / 2) / scale - VIEW.cx,
-      y: (event.clientY - rect.top - (rect.height - VIEW.height * scale) / 2) / scale - VIEW.cy
-    };
-  }
-  window.addEventListener('keydown', event => {
-    if (!gameKeys.has(event.code)) return;
-    // Leave native button activation intact, including keyboard sound consent.
-    if (event.target instanceof HTMLButtonElement && ['Enter', 'Space'].includes(event.code)) return;
-    event.preventDefault();
-    if (event.repeat && !['ArrowLeft', 'ArrowRight'].includes(event.code)) return;
-    if (event.code === 'KeyM') actions.mute();
-    else if (event.code === 'KeyR') { clear(); actions.restart(); }
-    else if (event.code === 'Enter' || event.code === 'Space') world.begin();
-    else if (event.code === 'KeyH') world.help();
-    else if (event.code === 'ArrowUp' || event.code === 'ArrowDown') {
-      const step = event.code === 'ArrowUp' ? 1 : -1;
-      for (let offset = 1; offset <= 3; offset++) {
-        const index = (world.state.selected + offset * step + 6) % 3;
-        if (!world.state.settled[index]) { world.select(index); break; }
-      }
-    }
-    keys.add(event.code);
+import { CONFIG as C } from './config.js';
+import { begin,selectRing,wrap } from './world.js';
+export function attachInput(canvas,getWorld,actions){
+  const held=new Set();let lastAngle=0;
+  const keys=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','h','m','r','Enter',' '];
+  function release(){const w=getWorld();w.dragging=false;w.dragDelta=0;}
+  window.addEventListener('keydown',event=>{
+    const key=event.key.length===1?event.key.toLowerCase():event.key;
+    if(!keys.includes(key))return;
+    event.preventDefault();held.add(key);
+    if(event.repeat)return;
+    const w=getWorld();
+    if(key==='Enter'||key===' ')begin(w);
+    if(key==='h')actions.help();if(key==='m')actions.sound();if(key==='r')actions.restart();
+    if(key==='ArrowUp')selectRing(w,-1);if(key==='ArrowDown')selectRing(w,1);
   });
-  window.addEventListener('keyup', event => {
-    if (gameKeys.has(event.code) && !(event.target instanceof HTMLButtonElement && ['Enter','Space'].includes(event.code))) event.preventDefault();
-    keys.delete(event.code);
+  window.addEventListener('keyup',event=>{held.delete(event.key);if(keys.includes(event.key))event.preventDefault();});
+  window.addEventListener('blur',()=>{held.clear();release();});
+  canvas.addEventListener('pointerdown',event=>{
+    const w=getWorld();begin(w);if(w.phase!=='puzzle')return;
+    const box=canvas.getBoundingClientRect();const x=(event.clientX-box.left)*C.width/box.width-C.cx,y=(event.clientY-box.top)*C.height/box.height-C.cy;
+    const distance=Math.hypot(x,y);
+    const nearest=w.rings.map((r,i)=>({i,d:Math.abs(r.radius-distance)})).sort((a,b)=>a.d-b.d)[0];
+    if(nearest.d>34||w.rings[nearest.i].settled)return;
+    w.selected=nearest.i;w.guiding=false;w.dragging=true;w.dragDelta=0;lastAngle=Math.atan2(y,x);canvas.setPointerCapture(event.pointerId);canvas.focus();
   });
-  window.addEventListener('blur', clear);
-  canvas.addEventListener('pointerdown', event => {
-    if (event.button !== 0) return;
-    canvas.focus();
-    if (world.state.phase === 'welcome') { world.begin(); return; }
-    if (world.state.phase !== 'puzzle') return;
-    const p = point(event), radius = Math.hypot(p.x, p.y);
-    const index = RINGS.findIndex(r => Math.abs(radius - r) < 28);
-    if (index < 0 || world.state.settled[index]) return;
-    world.select(index); dragging = true; pending = 0;
-    previous = Math.atan2(p.y, p.x);
-    canvas.setPointerCapture(event.pointerId);
+  canvas.addEventListener('pointermove',event=>{
+    const w=getWorld();if(!w.dragging)return;const box=canvas.getBoundingClientRect();
+    const angle=Math.atan2((event.clientY-box.top)*C.height/box.height-C.cy,(event.clientX-box.left)*C.width/box.width-C.cx);
+    w.dragDelta=wrap(w.dragDelta+wrap(angle-lastAngle));lastAngle=angle;
   });
-  canvas.addEventListener('pointermove', event => {
-    if (!dragging) return;
-    const p = point(event), angle = Math.atan2(p.y, p.x);
-    pending = Math.max(-0.24, Math.min(0.24, pending + Math.atan2(Math.sin(angle - previous), Math.cos(angle - previous))));
-    previous = angle;
-  });
-  function release() { dragging = false; pending = 0; }
-  canvas.addEventListener('pointerup', release);
-  canvas.addEventListener('pointercancel', release);
-  canvas.addEventListener('lostpointercapture', release);
-  return {
-    clear,
-    held: () => dragging,
-    direction(dt) {
-      const keyboard = Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'));
-      if (keyboard) { pending = 0; return keyboard; }
-      const travel = Math.max(-TURN_SPEED * dt, Math.min(TURN_SPEED * dt, pending));
-      pending -= travel;
-      return dt > 0 ? travel / (TURN_SPEED * dt) : 0;
-    }
-  };
+  canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);canvas.addEventListener('lostpointercapture',release);
+  return ()=>{const w=getWorld();w.turn=Number(held.has('ArrowRight'))-Number(held.has('ArrowLeft'));if(w.turn)w.guiding=false;};
 }
