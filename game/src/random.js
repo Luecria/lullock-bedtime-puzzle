@@ -1,12 +1,10 @@
-// Stable little stars; decoration never influences the puzzle.
+// A repeatable mulberry32 stream. Randomness only places the quiet sky decoration.
 export function createRandom(seed = 19) {
-  let value = seed >>> 0;
-  return () => {
-    value = (Math.imul(value, 1664525) + 1013904223) >>> 0;
-    return value / 4294967296;
+  let word = seed | 0;
+  return function random() {
+    word = (word + 0x6d2b79f5) | 0;
+    let mixed = Math.imul(word ^ (word >>> 15), word | 1);
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
-}
-export function createStars(seed) {
-  const random = createRandom(seed);
-  return Array.from({ length: 76 }, () => ({ x: random() * 1280, y: random() * 640, size: .4 + random() * 1.2, alpha: .12 + random() * .3 }));
 }
